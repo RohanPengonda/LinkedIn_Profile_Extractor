@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "linkedin-api-service"
+version = "1.0.0"
+description = "Hosted reverse-engineered LinkedIn Voyager API service built with Python and FastAPI"
+authors = [{ name = "Antigravity Senior Backend Engineer" }]
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkedIn Profile Resolver & Extractor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-50 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <i class="fa-brands fa-linkedin text-white text-xl"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-white leading-tight">LinkedIn Voyager Extractor</h1>
+          <p class="text-xs text-slate-400">Reverse-Engineered Multi-Endpoint API</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4">
+        <div id="healthBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-slate-500 mr-2 animate-pulse"></span> Checking Health...
+        </div>
+        <a href="/docs" target="_blank" class="text-xs font-medium text-slate-400 hover:text-white transition flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">
+          <i class="fa-solid fa-code"></i> <span>OpenAPI Specs</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    
+    <!-- Hero / Input Section -->
+    <section class="glass rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="absolute -right-20 -top-20 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      
+      <div class="max-w-3xl space-y-4">
+        <span class="inline-flex items-center space-x-2 text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wider">
+          <i class="fa-solid fa-bolt"></i> <span>Pure Reverse-Engineered HTTP Voyager API</span>
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          Extract 100% Complete Profile Data
+        </h2>
+        <p class="text-sm text-slate-400">
+          Enter any public LinkedIn profile URL below. Multi-endpoint parallel Voyager extraction collects experience, education, skills, certifications, languages, and extras.
+        </p>
+
+        <!-- Input Form -->
+        <form id="profileForm" class="pt-2">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                <i class="fa-solid fa-link"></i>
+              </div>
+              <input 
+                type="url" 
+                id="profileUrl" 
+                required 
+                placeholder="https://www.linkedin.com/in/satya-nadella/"
+                class="w-full pl-10 pr-4 py-3.5 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm shadow-inner"
+              />
+            </div>
+            <button 
+              type="submit" 
+              id="submitBtn"
+              class="px-6 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition active:scale-[0.98] flex items-center justify-center space-x-2 text-sm"
+            >
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>Fetch Profile</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Presets / Quick Links -->
+        <div class="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-400">
+          <span class="font-medium text-slate-500"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> Sample Presets:</span>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/satya-nadella/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Satya Nadella</button>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/sundarpichai/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Sundar Pichai</button>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/williamhgates/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Bill Gates</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error Alert Container -->
+    <div id="errorAlert" class="hidden glass border-red-500/30 bg-red-950/20 rounded-2xl p-5 text-red-300 flex items-start space-x-4 shadow-xl">
+      <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center flex-shrink-0 text-red-400 text-lg">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div class="space-y-1">
+        <h3 id="errorCode" class="font-bold text-sm text-red-400 uppercase tracking-wider">ERROR</h3>
+        <p id="errorMessage" class="text-xs sm:text-sm text-red-200 leading-relaxed"></p>
+      </div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loadingState" class="hidden glass rounded-2xl p-8 space-y-6 animate-pulse">
+      <div class="flex items-center space-x-4">
+        <div class="w-20 h-20 rounded-full bg-slate-800"></div>
+        <div class="space-y-2 flex-1">
+          <div class="h-6 bg-slate-800 rounded w-1/3"></div>
+          <div class="h-4 bg-slate-800 rounded w-1/2"></div>
+        </div>
+      </div>
+      <div class="h-4 bg-slate-800 rounded w-full"></div>
+      <div class="h-4 bg-slate-800 rounded w-3/4"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+        <div class="h-20 bg-slate-800 rounded-xl"></div>
+        <div class="h-20 bg-slate-800 rounded-xl"></div>
+        <div class="h-20 bg-slate-800 rounded-xl"></div>
+        <div class="h-20 bg-slate-800 rounded-xl"></div>
+      </div>
+    </div>
+
+    <!-- Profile Output Card -->
+    <section id="outputCard" class="hidden space-y-6">
+      
+      <!-- Completeness / Partial Warning Banner -->
+      <div id="partialBanner" class="hidden glass border-amber-500/30 bg-amber-950/20 rounded-2xl p-4 text-amber-300 flex items-center justify-between text-xs sm:text-sm">
+        <div class="flex items-center space-x-3">
+          <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base"></i>
+          <div>
+            <span class="font-bold text-amber-400">Partial Profile Coverage</span>
+            <span class="text-amber-200 ml-1">Some sections were omitted by LinkedIn for this profile:</span>
+            <span id="missingFieldsPills" class="inline-flex flex-wrap gap-1 ml-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Banner & Avatar Header -->
+      <div class="glass rounded-2xl overflow-hidden shadow-2xl relative">
+        <!-- Banner Image / Gradient Fallback -->
+        <div id="bannerContainer" class="h-48 sm:h-64 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 relative">
+          <img id="bannerImg" src="" alt="Banner" class="w-full h-full object-cover hidden">
+        </div>
+        
+        <!-- Profile Main Details Grid -->
+        <div class="p-6 sm:p-8 relative pt-0">
+          <div class="flex flex-col sm:flex-row items-start sm:items-end justify-between -mt-16 sm:-mt-20 mb-6 gap-4">
+            <div class="relative">
+              <img id="profileImg" src="" alt="Avatar" class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl border-4 border-slate-950 object-cover bg-slate-800 shadow-2xl">
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="copyJson()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center space-x-1.5">
+                <i class="fa-regular fa-copy"></i> <span>Copy JSON</span>
+              </button>
+              <button onclick="downloadJson()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-download"></i> <span>Download JSON</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <h2 id="profileName" class="text-2xl sm:text-3xl font-bold text-white"></h2>
+              <p id="profileHeadline" class="text-sm sm:text-base text-blue-400 font-medium mt-0.5 leading-snug"></p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+              <span id="profileLocation" class="flex items-center"><i class="fa-solid fa-location-dot text-slate-500 mr-1.5"></i> <span></span></span>
+              <span id="profileConnections" class="flex items-center"><i class="fa-solid fa-users text-slate-500 mr-1.5"></i> <span></span></span>
+              <a id="profileUrlLink" href="#" target="_blank" class="flex items-center text-blue-400 hover:underline"><i class="fa-solid fa-external-link text-slate-500 mr-1.5"></i> <span>LinkedIn Profile</span></a>
+            </div>
+
+            <div id="aboutContainer" class="pt-3 border-t border-slate-800/80">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">About / Summary</h4>
+              <p id="profileAbout" class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-briefcase"></i>
+          </div>
+          <div>
+            <div id="metricExp" class="text-lg font-bold text-white">0</div>
+            <div class="text-xs text-slate-400">Work Positions</div>
+          </div>
+        </div>
+        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div>
+            <div id="metricEdu" class="text-lg font-bold text-white">0</div>
+            <div class="text-xs text-slate-400">Education Entries</div>
+          </div>
+        </div>
+        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-award"></i>
+          </div>
+          <div>
+            <div id="metricSkills" class="text-lg font-bold text-white">0</div>
+            <div class="text-xs text-slate-400">Skills Extracted</div>
+          </div>
+        </div>
+        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-certificate"></i>
+          </div>
+          <div>
+            <div id="metricCerts" class="text-lg font-bold text-white">0</div>
+            <div class="text-xs text-slate-400">Certifications</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabbed Detail Views -->
+      <div class="glass rounded-2xl p-6 border border-slate-800 space-y-6">
+        <div class="flex items-center border-b border-slate-800 space-x-4 text-sm font-medium overflow-x-auto custom-scrollbar pb-1">
+          <button onclick="switchTab('tabExp')" id="btnTabExp" class="tab-btn pb-3 px-1 border-b-2 border-blue-500 text-blue-400 font-semibold flex items-center space-x-2">
+            <i class="fa-solid fa-briefcase text-xs"></i> <span>Experience</span>
+          </button>
+          <button onclick="switchTab('tabEdu')" id="btnTabEdu" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+            <i class="fa-solid fa-graduation-cap text-xs"></i> <span>Education</span>
+          </button>
+          <button onclick="switchTab('tabSkills')" id="btnTabSkills" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+            <i class="fa-solid fa-key text-xs"></i> <span>Skills & Languages</span>
+          </button>
+          <button onclick="switchTab('tabExtras')" id="btnTabExtras" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+            <i class="fa-solid fa-folder-open text-xs"></i> <span>Extras & Projects</span>
+          </button>
+          <button onclick="switchTab('tabJson')" id="btnTabJson" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+            <i class="fa-solid fa-code text-xs"></i> <span>Raw JSON</span>
+          </button>
+        </div>
+
+        <!-- Experience Tab -->
+        <div id="tabExp" class="tab-content space-y-4">
+          <div id="experienceList" class="space-y-4"></div>
+        </div>
+
+        <!-- Education Tab -->
+        <div id="tabEdu" class="tab-content hidden space-y-4">
+          <div id="educationList" class="space-y-4"></div>
+        </div>
+
+        <!-- Skills & Languages Tab -->
+        <div id="tabSkills" class="tab-content hidden space-y-6">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Extracted Skills</h4>
+              <input type="text" id="skillSearch" oninput="filterSkills()" placeholder="Search skills..." class="bg-slate-900 border border-slate-800 text-xs text-slate-200 px-3 py-1 rounded-lg focus:outline-none focus:border-blue-500">
+            </div>
+            <div id="skillsList" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="pt-4 border-t border-slate-800">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Languages & Certifications</h4>
+            <div id="languagesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- Extras Tab -->
+        <div id="tabExtras" class="tab-content hidden space-y-6">
+          <div id="extrasContainer" class="space-y-4"></div>
+        </div>
+
+        <!-- Raw JSON Tab -->
+        <div id="tabJson" class="tab-content hidden">
+          <pre id="jsonPreview" class="bg-slate-900 p-4 rounded-xl text-xs text-emerald-400 font-mono overflow-x-auto max-h-96 border border-slate-800 custom-scrollbar"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+    <p>LinkedIn Voyager API Reverse-Engineered Integration • Multi-Endpoint Parallel Fetcher</p>
+  </footer>
+
+  <script>
+    let currentProfileData = null;
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const badge = document.getElementById('healthBadge');
+        if (data.status === 'ok') {
+          badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 animate-pulse"></span> Service Active ${data.authConfigured ? '(Auth Configured)' : '(Auth Pending)'}`;
+        }
+      } catch (err) {
+        const badge = document.getElementById('healthBadge');
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400 mr-2"></span> Service Unreachable';
+      }
+    }
+
+    function fillUrl(url) {
+      document.getElementById('profileUrl').value = url;
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = document.getElementById('profileUrl').value.trim();
+      if (!url) return;
+
+      showLoading();
+
+      try {
+        const res = await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const json = await res.json();
+
+        if (json.success && json.data) {
+          currentProfileData = json.data;
+          renderProfile(json.data);
+        } else {
+          showError(json.error?.code || 'ERROR', json.error?.message || 'Failed to fetch profile.');
+        }
+      } catch (err) {
+        showError('FETCH_ERROR', 'Network connection error or request timed out. Please try again.');
+      }
+    });
+
+    function showLoading() {
+      document.getElementById('errorAlert').classList.add('hidden');
+      document.getElementById('outputCard').classList.add('hidden');
+      document.getElementById('loadingState').classList.remove('hidden');
+      document.getElementById('submitBtn').disabled = true;
+      document.getElementById('submitBtn').classList.add('opacity-75');
+    }
+
+    function showError(code, message) {
+      document.getElementById('loadingState').classList.add('hidden');
+      document.getElementById('outputCard').classList.add('hidden');
+      document.getElementById('errorCode').innerText = code;
+      document.getElementById('errorMessage').innerText = message;
+      document.getElementById('errorAlert').classList.remove('hidden');
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitBtn').classList.remove('opacity-75');
+    }
+
+    function renderProfile(data) {
+      document.getElementById('loadingState').classList.add('hidden');
+      document.getElementById('errorAlert').classList.add('hidden');
+
+      // Partial Banner
+      const partialBanner = document.getElementById('partialBanner');
+      if (data.meta && data.meta.partial && data.meta.missingFields && data.meta.missingFields.length > 0) {
+        const pills = document.getElementById('missingFieldsPills');
+        pills.innerHTML = data.meta.missingFields.map(f => `<span class="bg-amber-500/20 text-amber-300 font-semibold px-2 py-0.5 rounded text-[11px] border border-amber-500/30">${escapeHtml(f)}</span>`).join('');
+        partialBanner.classList.remove('hidden');
+      } else {
+        partialBanner.classList.add('hidden');
+      }
+
+      // Banner
+      const bannerImg = document.getElementById('bannerImg');
+      if (data.bannerImageUrl) {
+        bannerImg.src = data.bannerImageUrl;
+        bannerImg.classList.remove('hidden');
+      } else {
+        bannerImg.classList.add('hidden');
+      }
+
+      // Profile Avatar
+      const profileImg = document.getElementById('profileImg');
+      profileImg.src = data.profileImageUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(data.name) + '&background=1e293b&color=fff';
+
+      // Text fields
+      document.getElementById('profileName').innerText = data.name || data.publicIdentifier;
+      document.getElementById('profileHeadline').innerText = data.headline || 'No headline available';
+      document.getElementById('profileLocation').querySelector('span').innerText = data.location || 'Location not specified';
+      
+      const connCount = data.extras?.connectionCount ? `${data.extras.connectionCount}+ connections` : 'Connections N/A';
+      document.getElementById('profileConnections').querySelector('span').innerText = connCount;
+      document.getElementById('profileUrlLink').href = data.profileUrl;
+
+      // About
+      const aboutElem = document.getElementById('profileAbout');
+      if (data.about) {
+        aboutElem.innerText = data.about;
+        document.getElementById('aboutContainer').classList.remove('hidden');
+      } else {
+        document.getElementById('aboutContainer').classList.add('hidden');
+      }
+
+      // Metrics
+      document.getElementById('metricExp').innerText = data.experience.length;
+      document.getElementById('metricEdu').innerText = data.education.length;
+      document.getElementById('metricSkills').innerText = data.skills.length;
+      document.getElementById('metricCerts').innerText = data.certifications.length;
+
+      // Render Experience
+      const expList = document.getElementById('experienceList');
+      expList.innerHTML = '';
+      if (data.experience.length === 0) {
+        expList.innerHTML = '<p class="text-xs text-slate-500 italic">No work experience entries available for this profile.</p>';
+      } else {
+        data.experience.forEach(exp => {
+          expList.innerHTML += `
+            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-sm text-white">${escapeHtml(exp.title)}</h4>
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded ${exp.isCurrent ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-800 text-slate-400'}">
+                  ${exp.isCurrent ? 'Present' : (exp.endDate || '')}
+                </span>
+              </div>
+              <p class="text-xs font-medium text-blue-400">${escapeHtml(exp.company)} ${exp.location ? '• ' + escapeHtml(exp.location) : ''}</p>
+              ${exp.startDate ? `<p class="text-[11px] text-slate-500">${exp.startDate} - ${exp.endDate || 'Present'}</p>` : ''}
+              ${exp.description ? `<p class="text-xs text-slate-300 pt-2 leading-relaxed whitespace-pre-line">${escapeHtml(exp.description)}</p>` : ''}
+            </div>
+          `;
+        });
+      }
+
+      // Render Education
+      const eduList = document.getElementById('educationList');
+      eduList.innerHTML = '';
+      if (data.education.length === 0) {
+        eduList.innerHTML = '<p class="text-xs text-slate-500 italic">No education entries available for this profile.</p>';
+      } else {
+        data.education.forEach(edu => {
+          eduList.innerHTML += `
+            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1">
+              <h4 class="font-bold text-sm text-white">${escapeHtml(edu.school)}</h4>
+              <p class="text-xs text-indigo-400">${escapeHtml(edu.degree || '')} ${edu.fieldOfStudy ? 'in ' + escapeHtml(edu.fieldOfStudy) : ''}</p>
+              ${edu.startDate ? `<p class="text-[11px] text-slate-500">${edu.startDate} - ${edu.endDate || 'Present'}</p>` : ''}
+            </div>
+          `;
+        });
+      }
+
+      // Render Skills & Languages
+      renderSkills(data.skills);
+
+      const langsList = document.getElementById('languagesList');
+      langsList.innerHTML = '';
+      if (data.certifications.length === 0 && data.languages.length === 0) {
+        langsList.innerHTML = '<p class="text-xs text-slate-500 italic col-span-2">No certifications or languages available.</p>';
+      } else {
+        data.certifications.forEach(cert => {
+          langsList.innerHTML += `
+            <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+              <i class="fa-solid fa-certificate text-amber-400 text-base"></i>
+              <div>
+                <div class="text-xs font-semibold text-white">${escapeHtml(cert.name)}</div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(cert.issuingOrganization || '')}</div>
+              </div>
+            </div>
+          `;
+        });
+        data.languages.forEach(lang => {
+          langsList.innerHTML += `
+            <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+              <i class="fa-solid fa-language text-blue-400 text-base"></i>
+              <div>
+                <div class="text-xs font-semibold text-white">${escapeHtml(lang.name)}</div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(lang.proficiency || '')}</div>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      // Render Extras (Projects, Publications, Honors, Volunteer, Courses)
+      const extrasContainer = document.getElementById('extrasContainer');
+      extrasContainer.innerHTML = '';
+      let hasExtras = false;
+
+      if (data.extras) {
+        if (data.extras.projects && data.extras.projects.length > 0) {
+          hasExtras = true;
+          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Projects (${data.extras.projects.length})</h4>`;
+          data.extras.projects.forEach(p => {
+            extrasContainer.innerHTML += `
+              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-xs text-white">${escapeHtml(p.name)}</div>
+                ${p.description ? `<p class="text-xs text-slate-300">${escapeHtml(p.description)}</p>` : ''}
+              </div>
+            `;
+          });
+        }
+        if (data.extras.publications && data.extras.publications.length > 0) {
+          hasExtras = true;
+          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Publications (${data.extras.publications.length})</h4>`;
+          data.extras.publications.forEach(p => {
+            extrasContainer.innerHTML += `
+              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-xs text-white">${escapeHtml(p.title)}</div>
+                <p class="text-xs text-slate-400">${escapeHtml(p.publisher || '')}</p>
+              </div>
+            `;
+          });
+        }
+        if (data.extras.honorsAndAwards && data.extras.honorsAndAwards.length > 0) {
+          hasExtras = true;
+          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Honors & Awards (${data.extras.honorsAndAwards.length})</h4>`;
+          data.extras.honorsAndAwards.forEach(h => {
+            extrasContainer.innerHTML += `
+              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-xs text-white">${escapeHtml(h.title)}</div>
+                <p class="text-xs text-slate-400">${escapeHtml(h.issuer || '')}</p>
+              </div>
+            `;
+          });
+        }
+        if (data.extras.volunteerExperience && data.extras.volunteerExperience.length > 0) {
+          hasExtras = true;
+          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Volunteer Experience (${data.extras.volunteerExperience.length})</h4>`;
+          data.extras.volunteerExperience.forEach(v => {
+            extrasContainer.innerHTML += `
+              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-xs text-white">${escapeHtml(v.organization)}</div>
+                <p class="text-xs text-slate-400">${escapeHtml(v.role || '')}</p>
+              </div>
+            `;
+          });
+        }
+      }
+
+      if (!hasExtras) {
+        extrasContainer.innerHTML = '<p class="text-xs text-slate-500 italic">No extended extras (projects, publications, honors, volunteer) available for this profile.</p>';
+      }
+
+      // Raw JSON preview
+      document.getElementById('jsonPreview').innerText = JSON.stringify(data, null, 2);
+
+      document.getElementById('outputCard').classList.remove('hidden');
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitBtn').classList.remove('opacity-75');
+    }
+
+    function renderSkills(skillsArray) {
+      const skillsList = document.getElementById('skillsList');
+      skillsList.innerHTML = '';
+      if (!skillsArray || skillsArray.length === 0) {
+        skillsList.innerHTML = '<p class="text-xs text-slate-500 italic">No skills listed for this profile.</p>';
+      } else {
+        skillsArray.forEach(skill => {
+          skillsList.innerHTML += `<span class="bg-slate-800 text-slate-200 border border-slate-700/60 text-xs px-3 py-1 rounded-lg font-medium">${escapeHtml(skill)}</span>`;
+        });
+      }
+    }
+
+    function filterSkills() {
+      if (!currentProfileData) return;
+      const query = document.getElementById('skillSearch').value.toLowerCase().trim();
+      const filtered = currentProfileData.skills.filter(s => s.toLowerCase().includes(query));
+      renderSkills(filtered);
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('border-blue-500', 'text-blue-400', 'font-semibold');
+        el.classList.add('border-transparent', 'text-slate-400');
+      });
+
+      document.getElementById(tabId).classList.remove('hidden');
+      const activeBtn = document.getElementById('btn' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
+      if (activeBtn) {
+        activeBtn.classList.remove('border-transparent', 'text-slate-400');
+        activeBtn.classList.add('border-blue-500', 'text-blue-400', 'font-semibold');
+      }
+    }
+
+    function copyJson() {
+      if (!currentProfileData) return;
+      navigator.clipboard.writeText(JSON.stringify(currentProfileData, null, 2));
+      alert('JSON copied to clipboard!');
+    }
+
+    function downloadJson() {
+      if (!currentProfileData) return;
+      const blob = new Blob([JSON.stringify(currentProfileData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${currentProfileData.publicIdentifier || 'linkedin-profile'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Initial check
+    checkHealth();
+  </script>
+</body>
+</html>
