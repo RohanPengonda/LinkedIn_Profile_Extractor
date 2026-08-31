@@ -97,6 +97,10 @@ class LinkedInClient:
         LinkedIn rotates the li_at (and sometimes JSESSIONID) on many responses; failing
         to persist the rotated value causes the very next request to 401. Returns True if
         the stored session changed.
+
+        The rotated values are written back to BOTH the current session and the explicit
+        user-provided session (when set), so a Web-UI-supplied cookie stays fresh across
+        consecutive requests instead of silently reverting to a stale li_at.
         """
         if self._current_session is None:
             return False
@@ -117,6 +121,13 @@ class LinkedInClient:
                 changed = True
 
         if changed:
+            # Mirror the rotated credentials into the explicit session (if any) so the
+            # highest-priority source stays in sync and subsequent requests reuse the
+            # fresh li_at rather than the stale original.
+            if self._explicit_session is not None:
+                self._explicit_session.li_at = self._current_session.li_at
+                self._explicit_session.jsessionid = self._current_session.jsessionid
+                self._explicit_session.csrf_token = self._current_session.csrf_token
             logger.info("[LinkedInClient] Session cookies rotated successfully; session self-refreshed.")
         return changed
 

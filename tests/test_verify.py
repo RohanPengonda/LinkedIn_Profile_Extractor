@@ -48,6 +48,9 @@ def test_get_captures_rotated_li_at(monkeypatch):
     result = asyncio.run(client_.get("/identity/profiles/test/id"))
     assert result == {"ok": True}
     assert client_._current_session.li_at == "NEW_LI_AT"
+    # Rotated li_at must also be mirrored into the explicit session so the next
+    # request (which prefers the explicit source) reuses the fresh value.
+    assert client_._explicit_session.li_at == "NEW_LI_AT"
 
 
 def test_get_401_raises_session_expired(monkeypatch):
