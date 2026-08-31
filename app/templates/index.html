@@ -3,322 +3,423 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LinkedIn Profile Resolver & Extractor</title>
+  <title>LinkedIn Profile Resolver</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          keyframes: {
+            floaty: {
+              '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
+              '50%': { transform: 'translateY(-30px) rotate(6deg)' },
+            },
+            shimmer: {
+              '0%': { backgroundPosition: '-400px 0' },
+              '100%': { backgroundPosition: '400px 0' },
+            },
+            fadeUp: {
+              '0%': { opacity: '0', transform: 'translateY(14px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            pulseRing: {
+              '0%': { transform: 'scale(0.9)', opacity: '0.6' },
+              '100%': { transform: 'scale(1.6)', opacity: '0' },
+            },
+          },
+          animation: {
+            floaty: 'floaty 9s ease-in-out infinite',
+            fadeUp: 'fadeUp 0.5s ease-out both',
+            pulseRing: 'pulseRing 2s cubic-bezier(0.4,0,0.6,1) infinite',
+          },
+        },
+      },
+    };
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-    body { font-family: 'Inter', sans-serif; }
-    .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.1); }
-    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      background:
+        radial-gradient(ellipse at 20% -10%, rgba(59, 130, 246, 0.28), transparent 55%),
+        radial-gradient(ellipse at 85% 10%, rgba(139, 92, 246, 0.22), transparent 50%),
+        radial-gradient(ellipse at 50% 110%, rgba(14, 165, 233, 0.20), transparent 55%);
+      background-color: #05070f;
+    }
+    .animate-floaty { animation: floaty 9s ease-in-out infinite; }
+    .animate-fade-up { animation: fadeUp 0.5s ease-out both; }
+    .animate-pulse-ring { animation: pulseRing 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+
+    /* Frosted glass card */
+    .glass {
+      background: linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      border: 1px solid rgba(255,255,255,0.10);
+      box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+    }
+    .glass-strong {
+      background: linear-gradient(135deg, rgba(17,24,39,0.72), rgba(17,24,39,0.55));
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 18px 50px rgba(0,0,0,0.5);
+    }
+    .glass-hover { transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; }
+    .glass-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(96,165,250,0.35);
+      box-shadow: 0 24px 60px rgba(30,64,175,0.25);
+    }
+
+    /* Neon input */
+    .neon-input {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      transition: all .25s ease;
+    }
+    .neon-input:focus {
+      border-color: rgba(96,165,250,0.7);
+      box-shadow: 0 0 0 4px rgba(59,130,246,0.18), 0 0 25px rgba(59,130,246,0.15);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, #60a5fa, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+
+    .tab-btn { transition: all .25s ease; position: relative; }
+    .tab-btn::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 100%; bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+      transition: right .3s ease;
+      border-radius: 9999px;
+    }
+    .tab-btn.active::after { right: 0; }
+
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.6s infinite linear;
+    }
+    @keyframes shimmer { 0% { background-position: -800px 0; } 100% { background-position: 800px 0; } }
+
+    .skill-pill {
+      background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(139,92,246,0.12));
+      border: 1px solid rgba(96,165,250,0.25);
+      transition: all .2s ease;
+    }
+    .skill-pill:hover {
+      background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(139,92,246,0.22));
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(59,130,246,0.2);
+    }
+
+    .icon-shell {
+      background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.03));
+      border: 1px solid rgba(255,255,255,0.14);
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+<body class="text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-500/30 selection:text-white">
 
-  <!-- Navigation Header -->
-  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-50 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-          <i class="fa-brands fa-linkedin text-white text-xl"></i>
+  <!-- Floating ambient orbs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div class="animate-floaty absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-600/20 blur-3xl"></div>
+    <div class="animate-floaty absolute top-1/3 -right-32 w-[28rem] h-[28rem] rounded-full bg-indigo-600/15 blur-3xl" style="animation-delay:-3s"></div>
+    <div class="animate-floaty absolute bottom-0 left-1/3 w-80 h-80 rounded-full bg-cyan-500/15 blur-3xl" style="animation-delay:-6s"></div>
+  </div>
+
+  <!-- Navbar -->
+  <header class="glass-strong border-x-0 border-t-0 sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <span class="animate-pulse-ring absolute inset-0 rounded-xl bg-blue-500/30"></span>
+          <div class="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
+            <i class="fa-brands fa-linkedin text-white text-xl"></i>
+          </div>
         </div>
-        <div>
-          <h1 class="font-bold text-lg text-white leading-tight">LinkedIn Voyager Extractor</h1>
-          <p class="text-xs text-slate-400">Reverse-Engineered Multi-Endpoint API</p>
+        <div class="leading-tight">
+          <h1 class="font-extrabold text-white text-base tracking-tight">Profile<span class="gradient-text">Lens</span></h1>
+          <p class="text-[11px] text-slate-400">Reverse-Engineered LinkedIn API</p>
         </div>
       </div>
-      <div class="flex items-center space-x-4">
-        <div id="healthBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-          <span class="w-2 h-2 rounded-full bg-slate-500 mr-2 animate-pulse"></span> Checking Health...
+      <div class="flex items-center gap-3">
+        <div id="healthBadge" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 text-slate-300 border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-slate-400 mr-2 animate-pulse"></span> Checking...
         </div>
-        <a href="/docs" target="_blank" class="text-xs font-medium text-slate-400 hover:text-white transition flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">
-          <i class="fa-solid fa-code"></i> <span>OpenAPI Specs</span>
+        <a href="/docs" target="_blank" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white transition bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+          <i class="fa-solid fa-code"></i> API Docs
         </a>
       </div>
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-    
-    <!-- Hero / Input Section -->
-    <section class="glass rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-      <div class="absolute -right-20 -top-20 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
-      
-      <div class="max-w-3xl space-y-4">
-        <span class="inline-flex items-center space-x-2 text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wider">
-          <i class="fa-solid fa-bolt"></i> <span>Pure Reverse-Engineered HTTP Voyager API</span>
-        </span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-          Extract 100% Complete Profile Data
+  <main class="flex-1 relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+
+    <!-- Hero / Input -->
+    <section class="glass rounded-3xl p-6 sm:p-10 relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent"></div>
+      <div class="max-w-3xl space-y-5 animate-fade-up">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-2 text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/25 uppercase tracking-wider">
+            <i class="fa-solid fa-bolt"></i> Voyager API
+          </span>
+          <span class="text-[11px] text-slate-500">Multi-endpoint extraction</span>
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Unlock Any <span class="gradient-text">LinkedIn Profile</span>
         </h2>
-        <p class="text-sm text-slate-400">
-          Enter any public LinkedIn profile URL below. Multi-endpoint parallel Voyager extraction collects experience, education, skills, certifications, languages, and extras.
+        <p class="text-sm text-slate-400 max-w-xl leading-relaxed">
+          Drop a public profile link below. We surface name, headline, experience, education,
+          skills, certifications, languages, and more — beautifully structured.
         </p>
 
-        <!-- Input Form -->
-        <form id="profileForm" class="pt-2">
+        <!-- Form -->
+        <form id="profileForm" class="pt-3">
           <div class="flex flex-col sm:flex-row gap-3">
-            <div class="relative flex-1">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+            <div class="relative flex-1 group">
+              <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500 group-focus-within:text-blue-400 transition">
                 <i class="fa-solid fa-link"></i>
               </div>
-              <input 
-                type="url" 
-                id="profileUrl" 
-                required 
+              <input type="url" id="profileUrl" required
                 placeholder="https://www.linkedin.com/in/satya-nadella/"
-                class="w-full pl-10 pr-4 py-3.5 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm shadow-inner"
-              />
+                class="neon-input w-full pl-11 pr-4 py-4 rounded-2xl text-slate-100 placeholder-slate-500 focus:outline-none text-sm" />
             </div>
-            <button 
-              type="submit" 
-              id="submitBtn"
-              class="px-6 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition active:scale-[0.98] flex items-center justify-center space-x-2 text-sm"
-            >
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <span>Fetch Profile</span>
+            <button type="submit" id="submitBtn"
+              class="px-8 py-4 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-400 hover:via-indigo-400 hover:to-violet-400 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/30 transition active:scale-[0.98] flex items-center justify-center gap-2 text-sm">
+              <i class="fa-solid fa-magnifying-glass"></i> Fetch Profile
             </button>
           </div>
         </form>
 
-        <!-- Presets / Quick Links -->
-        <div class="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-400">
-          <span class="font-medium text-slate-500"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> Sample Presets:</span>
-          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/satya-nadella/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Satya Nadella</button>
-          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/sundarpichai/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Sundar Pichai</button>
-          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/williamhgates/')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/60">Bill Gates</button>
+        <!-- Presets -->
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 pt-1">
+          <span class="font-medium text-slate-500 flex items-center gap-1"><i class="fa-solid fa-lightbulb text-amber-400"></i> Try:</span>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/satya-nadella/')" class="bg-white/5 hover:bg-white/10 text-slate-300 px-3 py-1 rounded-full border border-white/10 transition">Satya Nadella</button>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/sundarpichai/')" class="bg-white/5 hover:bg-white/10 text-slate-300 px-3 py-1 rounded-full border border-white/10 transition">Sundar Pichai</button>
+          <button type="button" onclick="fillUrl('https://www.linkedin.com/in/williamhgates/')" class="bg-white/5 hover:bg-white/10 text-slate-300 px-3 py-1 rounded-full border border-white/10 transition">Bill Gates</button>
         </div>
 
-        <!-- Cookie Settings (manual li_at / JSESSIONID entry) -->
-        <div class="pt-3 border-t border-slate-800/70">
+        <!-- Cookie settings -->
+        <div class="pt-4 border-t border-white/10">
           <details id="cookieSettings" class="group">
-            <summary class="flex items-center space-x-2 text-xs font-semibold text-slate-300 cursor-pointer hover:text-white transition list-none">
+            <summary class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer hover:text-white transition list-none">
               <i class="fa-solid fa-key text-slate-500"></i>
-              <span>LinkedIn Cookie Settings (optional)</span>
+              <span>LinkedIn Cookie (optional)</span>
               <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 group-open:rotate-180 transition-transform"></i>
             </summary>
-            <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="liAtInput" class="block text-[11px] font-medium text-slate-500 mb-1">li_at Cookie</label>
+                <label for="liAtInput" class="block text-[11px] font-medium text-slate-500 mb-1.5">li_at Cookie</label>
                 <input type="text" id="liAtInput" placeholder="AQED... your li_at value" autocomplete="off"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono" />
+                  class="neon-input w-full rounded-xl px-3 py-2.5 text-xs text-slate-100 placeholder-slate-600 font-mono focus:outline-none" />
               </div>
               <div>
-                <label for="jsessionidInput" class="block text-[11px] font-medium text-slate-500 mb-1">JSESSIONID (optional)</label>
+                <label for="jsessionidInput" class="block text-[11px] font-medium text-slate-500 mb-1.5">JSESSIONID (optional)</label>
                 <input type="text" id="jsessionidInput" placeholder="ajax:1234567890" autocomplete="off"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono" />
+                  class="neon-input w-full rounded-xl px-3 py-2.5 text-xs text-slate-100 placeholder-slate-600 font-mono focus:outline-none" />
               </div>
             </div>
             <div class="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onclick="saveCookie()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-floppy-disk"></i> <span>Save Cookie</span>
+              <button type="button" onclick="saveCookie()" class="px-4 py-2 bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5">
+                <i class="fa-solid fa-floppy-disk"></i> Save Cookie
               </button>
-              <button type="button" onclick="clearCookie()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition border border-slate-700 flex items-center space-x-1.5">
-                <i class="fa-solid fa-eraser"></i> <span>Clear / Auto-Read</span>
+              <button type="button" onclick="clearCookie()" class="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold rounded-lg border border-white/10 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-eraser"></i> Clear
               </button>
               <span id="cookieStatus" class="text-[11px] text-slate-500"></span>
             </div>
-            <p class="mt-2 text-[11px] text-slate-600 leading-relaxed">
-              Paste your LinkedIn <code class="text-slate-400">li_at</code> cookie (from DevTools &rarr; Application &rarr; Cookies) to use it manually.
-              Leave blank to auto-read from your logged-in browser or use <code class="text-slate-400">.env</code>.
+            <p class="mt-2 text-[11px] text-slate-500 leading-relaxed">
+              Paste your <code class="text-blue-300">li_at</code> (DevTools → Application → Cookies) to use it manually.
+              Leave blank to use <code class="text-blue-300">.env</code> or auto-read.
             </p>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- Error Alert Container -->
-    <div id="errorAlert" class="hidden glass border-red-500/30 bg-red-950/20 rounded-2xl p-5 text-red-300 flex items-start space-x-4 shadow-xl">
-      <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center flex-shrink-0 text-red-400 text-lg">
+    <!-- Error -->
+    <div id="errorAlert" class="hidden rounded-3xl p-5 text-red-200 flex items-start gap-4 animate-fade-up"
+         style="background:linear-gradient(135deg,rgba(127,29,29,0.5),rgba(15,23,42,0.5));backdrop-filter:blur(20px);border:1px solid rgba(248,113,113,0.25);box-shadow:0 18px 50px rgba(0,0,0,0.4)">
+      <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center flex-shrink-0 text-red-300 text-lg">
         <i class="fa-solid fa-triangle-exclamation"></i>
       </div>
       <div class="space-y-1">
-        <h3 id="errorCode" class="font-bold text-sm text-red-400 uppercase tracking-wider">ERROR</h3>
+        <h3 id="errorCode" class="font-bold text-sm text-red-300 uppercase tracking-wider">Error</h3>
         <p id="errorMessage" class="text-xs sm:text-sm text-red-200 leading-relaxed"></p>
       </div>
     </div>
 
-    <!-- Loading Skeleton -->
-    <div id="loadingState" class="hidden glass rounded-2xl p-8 space-y-6 animate-pulse">
-      <div class="flex items-center space-x-4">
-        <div class="w-20 h-20 rounded-full bg-slate-800"></div>
-        <div class="space-y-2 flex-1">
-          <div class="h-6 bg-slate-800 rounded w-1/3"></div>
-          <div class="h-4 bg-slate-800 rounded w-1/2"></div>
+    <!-- Loading -->
+    <div id="loadingState" class="hidden glass rounded-3xl p-8 space-y-6">
+      <div class="flex items-center gap-5">
+        <div class="skeleton w-20 h-20 rounded-2xl"></div>
+        <div class="space-y-3 flex-1">
+          <div class="skeleton h-6 rounded w-1/3"></div>
+          <div class="skeleton h-4 rounded w-1/2"></div>
         </div>
       </div>
-      <div class="h-4 bg-slate-800 rounded w-full"></div>
-      <div class="h-4 bg-slate-800 rounded w-3/4"></div>
+      <div class="skeleton h-4 rounded w-full"></div>
+      <div class="skeleton h-4 rounded w-3/4"></div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
-        <div class="h-20 bg-slate-800 rounded-xl"></div>
-        <div class="h-20 bg-slate-800 rounded-xl"></div>
-        <div class="h-20 bg-slate-800 rounded-xl"></div>
-        <div class="h-20 bg-slate-800 rounded-xl"></div>
+        <div class="skeleton h-20 rounded-2xl"></div>
+        <div class="skeleton h-20 rounded-2xl"></div>
+        <div class="skeleton h-20 rounded-2xl"></div>
+        <div class="skeleton h-20 rounded-2xl"></div>
       </div>
     </div>
 
-    <!-- Profile Output Card -->
+    <!-- Output -->
     <section id="outputCard" class="hidden space-y-6">
-      
-      <!-- Completeness / Partial Warning Banner -->
-      <div id="partialBanner" class="hidden glass border-amber-500/30 bg-amber-950/20 rounded-2xl p-4 text-amber-300 flex items-center justify-between text-xs sm:text-sm">
-        <div class="flex items-center space-x-3">
-          <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base"></i>
-          <div>
-            <span class="font-bold text-amber-400">Partial Profile Coverage</span>
-            <span class="text-amber-200 ml-1">Some sections were omitted by LinkedIn for this profile:</span>
-            <span id="missingFieldsPills" class="inline-flex flex-wrap gap-1 ml-2"></span>
-          </div>
+
+      <!-- Partial banner -->
+      <div id="partialBanner" class="hidden rounded-2xl p-4 text-amber-200 flex items-center justify-between text-xs sm:text-sm animate-fade-up"
+           style="background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(15,23,42,0.5));backdrop-filter:blur(20px);border:1px solid rgba(251,191,36,0.25)">
+        <div class="flex items-center gap-3 flex-wrap">
+          <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+          <span class="font-bold text-amber-300">Partial Profile</span>
+          <span class="text-amber-200">Omitted by LinkedIn:</span>
+          <span id="missingFieldsPills" class="inline-flex flex-wrap gap-1"></span>
         </div>
       </div>
 
-      <!-- Top Banner & Avatar Header -->
-      <div class="glass rounded-2xl overflow-hidden shadow-2xl relative">
-        <!-- Banner Image / Gradient Fallback -->
-        <div id="bannerContainer" class="h-48 sm:h-64 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 relative">
+      <!-- Profile header -->
+      <div class="glass rounded-3xl overflow-hidden animate-fade-up">
+        <div class="h-52 sm:h-64 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 relative">
           <img id="bannerImg" src="" alt="Banner" class="w-full h-full object-cover hidden">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
         </div>
-        
-        <!-- Profile Main Details Grid -->
         <div class="p-6 sm:p-8 relative pt-0">
           <div class="flex flex-col sm:flex-row items-start sm:items-end justify-between -mt-16 sm:-mt-20 mb-6 gap-4">
             <div class="relative">
-              <img id="profileImg" src="" alt="Avatar" class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl border-4 border-slate-950 object-cover bg-slate-800 shadow-2xl">
+              <div class="absolute -inset-2 rounded-3xl bg-blue-500/20 blur-xl"></div>
+              <img id="profileImg" src="" alt="Avatar"
+                class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-slate-950 object-cover bg-slate-800 shadow-2xl">
             </div>
-            <div class="flex items-center space-x-2">
-              <button onclick="copyJson()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center space-x-1.5">
-                <i class="fa-regular fa-copy"></i> <span>Copy JSON</span>
+            <div class="flex items-center gap-2">
+              <button onclick="copyJson()" class="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold rounded-xl border border-white/10 transition flex items-center gap-1.5">
+                <i class="fa-regular fa-copy"></i> Copy JSON
               </button>
-              <button onclick="downloadJson()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-download"></i> <span>Download JSON</span>
+              <button onclick="downloadJson()" class="px-3.5 py-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-download"></i> Download
               </button>
             </div>
           </div>
 
           <div class="space-y-3">
             <div>
-              <h2 id="profileName" class="text-2xl sm:text-3xl font-bold text-white"></h2>
-              <p id="profileHeadline" class="text-sm sm:text-base text-blue-400 font-medium mt-0.5 leading-snug"></p>
+              <h2 id="profileName" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight"></h2>
+              <p id="profileHeadline" class="text-sm sm:text-base text-blue-300 font-medium mt-1 leading-snug gradient-text"></p>
             </div>
-            
             <div class="flex flex-wrap items-center gap-4 text-xs text-slate-400">
               <span id="profileLocation" class="flex items-center"><i class="fa-solid fa-location-dot text-slate-500 mr-1.5"></i> <span></span></span>
               <span id="profileConnections" class="flex items-center"><i class="fa-solid fa-users text-slate-500 mr-1.5"></i> <span></span></span>
-              <a id="profileUrlLink" href="#" target="_blank" class="flex items-center text-blue-400 hover:underline"><i class="fa-solid fa-external-link text-slate-500 mr-1.5"></i> <span>LinkedIn Profile</span></a>
+              <a id="profileUrlLink" href="#" target="_blank" class="flex items-center gap-1.5 text-blue-400 hover:underline"><i class="fa-solid fa-external-link text-slate-500"></i> LinkedIn Profile</a>
             </div>
-
-            <div id="aboutContainer" class="pt-3 border-t border-slate-800/80">
-              <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">About / Summary</h4>
+            <div id="aboutContainer" class="pt-4 border-t border-white/10">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">About / Summary</h4>
               <p id="profileAbout" class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Quick Metrics Bar -->
+      <!-- Metrics -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold">
-            <i class="fa-solid fa-briefcase"></i>
-          </div>
-          <div>
-            <div id="metricExp" class="text-lg font-bold text-white">0</div>
-            <div class="text-xs text-slate-400">Work Positions</div>
-          </div>
+        <div class="glass glass-hover rounded-2xl p-4 flex items-center gap-3">
+          <div class="icon-shell w-11 h-11 rounded-xl text-blue-400 flex items-center justify-center"><i class="fa-solid fa-briefcase"></i></div>
+          <div><div id="metricExp" class="text-xl font-extrabold text-white">0</div><div class="text-[11px] text-slate-400">Positions</div></div>
         </div>
-        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold">
-            <i class="fa-solid fa-graduation-cap"></i>
-          </div>
-          <div>
-            <div id="metricEdu" class="text-lg font-bold text-white">0</div>
-            <div class="text-xs text-slate-400">Education Entries</div>
-          </div>
+        <div class="glass glass-hover rounded-2xl p-4 flex items-center gap-3">
+          <div class="icon-shell w-11 h-11 rounded-xl text-indigo-400 flex items-center justify-center"><i class="fa-solid fa-graduation-cap"></i></div>
+          <div><div id="metricEdu" class="text-xl font-extrabold text-white">0</div><div class="text-[11px] text-slate-400">Education</div></div>
         </div>
-        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold">
-            <i class="fa-solid fa-award"></i>
-          </div>
-          <div>
-            <div id="metricSkills" class="text-lg font-bold text-white">0</div>
-            <div class="text-xs text-slate-400">Skills Extracted</div>
-          </div>
+        <div class="glass glass-hover rounded-2xl p-4 flex items-center gap-3">
+          <div class="icon-shell w-11 h-11 rounded-xl text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-key"></i></div>
+          <div><div id="metricSkills" class="text-xl font-extrabold text-white">0</div><div class="text-[11px] text-slate-400">Skills</div></div>
         </div>
-        <div class="glass rounded-xl p-4 border border-slate-800 flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold">
-            <i class="fa-solid fa-certificate"></i>
-          </div>
-          <div>
-            <div id="metricCerts" class="text-lg font-bold text-white">0</div>
-            <div class="text-xs text-slate-400">Certifications</div>
-          </div>
+        <div class="glass glass-hover rounded-2xl p-4 flex items-center gap-3">
+          <div class="icon-shell w-11 h-11 rounded-xl text-amber-400 flex items-center justify-center"><i class="fa-solid fa-certificate"></i></div>
+          <div><div id="metricCerts" class="text-xl font-extrabold text-white">0</div><div class="text-[11px] text-slate-400">Certs</div></div>
         </div>
       </div>
 
-      <!-- Tabbed Detail Views -->
-      <div class="glass rounded-2xl p-6 border border-slate-800 space-y-6">
-        <div class="flex items-center border-b border-slate-800 space-x-4 text-sm font-medium overflow-x-auto custom-scrollbar pb-1">
-          <button onclick="switchTab('tabExp')" id="btnTabExp" class="tab-btn pb-3 px-1 border-b-2 border-blue-500 text-blue-400 font-semibold flex items-center space-x-2">
-            <i class="fa-solid fa-briefcase text-xs"></i> <span>Experience</span>
+      <!-- Tabs -->
+      <div class="glass rounded-3xl p-6 space-y-6">
+        <div class="flex items-center gap-5 text-sm font-medium overflow-x-auto custom-scrollbar pb-1 text-slate-400">
+          <button onclick="switchTab('tabExp')" id="btnTabExp" class="tab-btn active text-blue-300 flex items-center gap-2">
+            <i class="fa-solid fa-briefcase text-xs"></i> Experience
           </button>
-          <button onclick="switchTab('tabEdu')" id="btnTabEdu" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
-            <i class="fa-solid fa-graduation-cap text-xs"></i> <span>Education</span>
+          <button onclick="switchTab('tabEdu')" id="btnTabEdu" class="tab-btn flex items-center gap-2">
+            <i class="fa-solid fa-graduation-cap text-xs"></i> Education
           </button>
-          <button onclick="switchTab('tabSkills')" id="btnTabSkills" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
-            <i class="fa-solid fa-key text-xs"></i> <span>Skills & Languages</span>
+          <button onclick="switchTab('tabSkills')" id="btnTabSkills" class="tab-btn flex items-center gap-2">
+            <i class="fa-solid fa-key text-xs"></i> Skills & Languages
           </button>
-          <button onclick="switchTab('tabExtras')" id="btnTabExtras" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
-            <i class="fa-solid fa-folder-open text-xs"></i> <span>Extras & Projects</span>
+          <button onclick="switchTab('tabExtras')" id="btnTabExtras" class="tab-btn flex items-center gap-2">
+            <i class="fa-solid fa-folder-open text-xs"></i> Extras
           </button>
-          <button onclick="switchTab('tabJson')" id="btnTabJson" class="tab-btn pb-3 px-1 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
-            <i class="fa-solid fa-code text-xs"></i> <span>Raw JSON</span>
+          <button onclick="switchTab('tabJson')" id="btnTabJson" class="tab-btn flex items-center gap-2">
+            <i class="fa-solid fa-code text-xs"></i> Raw JSON
           </button>
         </div>
 
-        <!-- Experience Tab -->
         <div id="tabExp" class="tab-content space-y-4">
           <div id="experienceList" class="space-y-4"></div>
         </div>
-
-        <!-- Education Tab -->
         <div id="tabEdu" class="tab-content hidden space-y-4">
           <div id="educationList" class="space-y-4"></div>
         </div>
-
-        <!-- Skills & Languages Tab -->
         <div id="tabSkills" class="tab-content hidden space-y-6">
           <div>
             <div class="flex items-center justify-between mb-3">
-              <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Extracted Skills</h4>
-              <input type="text" id="skillSearch" oninput="filterSkills()" placeholder="Search skills..." class="bg-slate-900 border border-slate-800 text-xs text-slate-200 px-3 py-1 rounded-lg focus:outline-none focus:border-blue-500">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Extracted Skills</h4>
+              <input type="text" id="skillSearch" oninput="filterSkills()" placeholder="Search skills..."
+                class="neon-input text-xs text-slate-200 px-3 py-1.5 rounded-lg focus:outline-none" />
             </div>
             <div id="skillsList" class="flex flex-wrap gap-2"></div>
           </div>
-          <div class="pt-4 border-t border-slate-800">
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Languages & Certifications</h4>
+          <div class="pt-4 border-t border-white/10">
+            <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Languages & Certifications</h4>
             <div id="languagesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
           </div>
         </div>
-
-        <!-- Extras Tab -->
         <div id="tabExtras" class="tab-content hidden space-y-6">
           <div id="extrasContainer" class="space-y-4"></div>
         </div>
-
-        <!-- Raw JSON Tab -->
         <div id="tabJson" class="tab-content hidden">
-          <pre id="jsonPreview" class="bg-slate-900 p-4 rounded-xl text-xs text-emerald-400 font-mono overflow-x-auto max-h-96 border border-slate-800 custom-scrollbar"></pre>
+          <pre id="jsonPreview" class="bg-slate-950/70 p-4 rounded-2xl text-xs text-emerald-300 font-mono overflow-x-auto max-h-96 border border-white/10 custom-scrollbar"></pre>
         </div>
       </div>
     </section>
-
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
-    <p>LinkedIn Voyager API Reverse-Engineered Integration • Multi-Endpoint Parallel Fetcher</p>
+  <footer class="relative z-10 border-t border-white/10 py-6 text-center text-xs text-slate-500">
+    <p>ProfileLens · Reverse-Engineered LinkedIn Voyager Integration</p>
   </footer>
 
   <script>
@@ -330,18 +431,19 @@
         const data = await res.json();
         const badge = document.getElementById('healthBadge');
         if (data.status === 'ok') {
-          badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 animate-pulse"></span> Service Active ${data.authConfigured ? '(Auth Configured)' : '(Auth Pending)'}`;
+          badge.className = 'inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25';
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 animate-pulse"></span> Active ' + (data.authConfigured ? '(Auth Ready)' : '(Auth Pending)');
         }
       } catch (err) {
         const badge = document.getElementById('healthBadge');
-        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20';
-        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400 mr-2"></span> Service Unreachable';
+        badge.className = 'inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/10 text-red-300 border border-red-500/25';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400 mr-2"></span> Unreachable';
       }
     }
 
     function fillUrl(url) {
       document.getElementById('profileUrl').value = url;
+      document.getElementById('profileUrl').dispatchEvent(new Event('focus'));
     }
 
     function setCookieStatus(msg, isError) {
@@ -353,10 +455,7 @@
     async function saveCookie() {
       const liAt = document.getElementById('liAtInput').value.trim();
       const jsessionid = document.getElementById('jsessionidInput').value.trim();
-      if (!liAt) {
-        setCookieStatus('Please enter an li_at value.', true);
-        return;
-      }
+      if (!liAt) { setCookieStatus('Enter an li_at value.', true); return; }
       setCookieStatus('Saving...');
       try {
         const res = await fetch('/api/cookie', {
@@ -365,15 +464,9 @@
           body: JSON.stringify({ li_at: liAt, jsessionid: jsessionid || null })
         });
         const json = await res.json();
-        if (json.success) {
-          setCookieStatus('Cookie saved for this session. You can now fetch profiles.');
-          document.getElementById('liAtInput').value = liAt;
-        } else {
-          setCookieStatus(json.error?.message || 'Failed to save cookie.', true);
-        }
-      } catch (err) {
-        setCookieStatus('Network error while saving cookie.', true);
-      }
+        if (json.success) { setCookieStatus('Cookie saved for this session.'); }
+        else { setCookieStatus(json.error?.message || 'Failed to save cookie.', true); }
+      } catch (err) { setCookieStatus('Network error.', true); }
     }
 
     async function clearCookie() {
@@ -384,22 +477,16 @@
         if (json.success) {
           document.getElementById('liAtInput').value = '';
           document.getElementById('jsessionidInput').value = '';
-          setCookieStatus('Cleared. Back to auto-read / .env mode.');
-        } else {
-          setCookieStatus(json.error?.message || 'Failed to clear cookie.', true);
-        }
-      } catch (err) {
-        setCookieStatus('Network error while clearing cookie.', true);
-      }
+          setCookieStatus('Cleared. Using .env / auto-read.');
+        } else { setCookieStatus(json.error?.message || 'Failed.', true); }
+      } catch (err) { setCookieStatus('Network error.', true); }
     }
 
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const url = document.getElementById('profileUrl').value.trim();
       if (!url) return;
-
       showLoading();
-
       try {
         const res = await fetch('/api/profile', {
           method: 'POST',
@@ -407,16 +494,9 @@
           body: JSON.stringify({ url })
         });
         const json = await res.json();
-
-        if (json.success && json.data) {
-          currentProfileData = json.data;
-          renderProfile(json.data);
-        } else {
-          showError(json.error?.code || 'ERROR', json.error?.message || 'Failed to fetch profile.');
-        }
-      } catch (err) {
-        showError('FETCH_ERROR', 'Network connection error or request timed out. Please try again.');
-      }
+        if (json.success && json.data) { currentProfileData = json.data; renderProfile(json.data); }
+        else { showError(json.error?.code || 'ERROR', json.error?.message || 'Failed to fetch.'); }
+      } catch (err) { showError('FETCH_ERROR', 'Network error or request timed out. Try again.'); }
     });
 
     function showLoading() {
@@ -424,7 +504,7 @@
       document.getElementById('outputCard').classList.add('hidden');
       document.getElementById('loadingState').classList.remove('hidden');
       document.getElementById('submitBtn').disabled = true;
-      document.getElementById('submitBtn').classList.add('opacity-75');
+      document.getElementById('submitBtn').classList.add('opacity-70');
     }
 
     function showError(code, message) {
@@ -434,238 +514,181 @@
       document.getElementById('errorMessage').innerText = message;
       document.getElementById('errorAlert').classList.remove('hidden');
       document.getElementById('submitBtn').disabled = false;
-      document.getElementById('submitBtn').classList.remove('opacity-75');
+      document.getElementById('submitBtn').classList.remove('opacity-70');
     }
 
     function renderProfile(data) {
       document.getElementById('loadingState').classList.add('hidden');
       document.getElementById('errorAlert').classList.add('hidden');
 
-      // Partial Banner
       const partialBanner = document.getElementById('partialBanner');
-      if (data.meta && data.meta.partial && data.meta.missingFields && data.meta.missingFields.length > 0) {
-        const pills = document.getElementById('missingFieldsPills');
-        pills.innerHTML = data.meta.missingFields.map(f => `<span class="bg-amber-500/20 text-amber-300 font-semibold px-2 py-0.5 rounded text-[11px] border border-amber-500/30">${escapeHtml(f)}</span>`).join('');
+      if (data.meta && data.meta.partial && data.meta.missingFields?.length > 0) {
+        document.getElementById('missingFieldsPills').innerHTML = data.meta.missingFields
+          .map(f => `<span class="bg-amber-500/20 text-amber-200 font-semibold px-2 py-0.5 rounded text-[11px] border border-amber-500/30">${escapeHtml(f)}</span>`).join('');
         partialBanner.classList.remove('hidden');
-      } else {
-        partialBanner.classList.add('hidden');
-      }
+      } else { partialBanner.classList.add('hidden'); }
 
-      // Banner
       const bannerImg = document.getElementById('bannerImg');
-      if (data.bannerImageUrl) {
-        bannerImg.src = data.bannerImageUrl;
-        bannerImg.classList.remove('hidden');
-      } else {
-        bannerImg.classList.add('hidden');
-      }
+      if (data.bannerImageUrl) { bannerImg.src = data.bannerImageUrl; bannerImg.classList.remove('hidden'); }
+      else { bannerImg.classList.add('hidden'); }
 
-      // Profile Avatar
-      const profileImg = document.getElementById('profileImg');
-      profileImg.src = data.profileImageUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(data.name) + '&background=1e293b&color=fff';
-
-      // Text fields
+      document.getElementById('profileImg').src = data.profileImageUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(data.name) + '&background=1e3a5f&color=fff';
       document.getElementById('profileName').innerText = data.name || data.publicIdentifier;
       document.getElementById('profileHeadline').innerText = data.headline || 'No headline available';
       document.getElementById('profileLocation').querySelector('span').innerText = data.location || 'Location not specified';
-      
-      const connCount = data.extras?.connectionCount ? `${data.extras.connectionCount}+ connections` : 'Connections N/A';
-      document.getElementById('profileConnections').querySelector('span').innerText = connCount;
+      document.getElementById('profileConnections').querySelector('span').innerText = data.extras?.connectionCount ? `${data.extras.connectionCount}+ connections` : 'Connections N/A';
       document.getElementById('profileUrlLink').href = data.profileUrl;
 
-      // About
       const aboutElem = document.getElementById('profileAbout');
-      if (data.about) {
-        aboutElem.innerText = data.about;
-        document.getElementById('aboutContainer').classList.remove('hidden');
-      } else {
-        document.getElementById('aboutContainer').classList.add('hidden');
-      }
+      if (data.about) { aboutElem.innerText = data.about; document.getElementById('aboutContainer').classList.remove('hidden'); }
+      else { document.getElementById('aboutContainer').classList.add('hidden'); }
 
-      // Metrics
       document.getElementById('metricExp').innerText = data.experience.length;
       document.getElementById('metricEdu').innerText = data.education.length;
       document.getElementById('metricSkills').innerText = data.skills.length;
       document.getElementById('metricCerts').innerText = data.certifications.length;
 
-      // Render Experience
       const expList = document.getElementById('experienceList');
       expList.innerHTML = '';
       if (data.experience.length === 0) {
-        expList.innerHTML = '<p class="text-xs text-slate-500 italic">No work experience entries available for this profile.</p>';
+        expList.innerHTML = '<p class="text-xs text-slate-500 italic">No experience entries.</p>';
       } else {
         data.experience.forEach(exp => {
           expList.innerHTML += `
-            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1">
-              <div class="flex items-center justify-between">
+            <div class="glass rounded-2xl p-5 space-y-1.5 animate-fade-up">
+              <div class="flex items-center justify-between gap-3">
                 <h4 class="font-bold text-sm text-white">${escapeHtml(exp.title)}</h4>
-                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded ${exp.isCurrent ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-800 text-slate-400'}">
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${exp.isCurrent ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25' : 'bg-white/5 text-slate-400'}">
                   ${exp.isCurrent ? 'Present' : (exp.endDate || '')}
                 </span>
               </div>
-              <p class="text-xs font-medium text-blue-400">${escapeHtml(exp.company)} ${exp.location ? '• ' + escapeHtml(exp.location) : ''}</p>
-              ${exp.startDate ? `<p class="text-[11px] text-slate-500">${exp.startDate} - ${exp.endDate || 'Present'}</p>` : ''}
+              <p class="text-xs font-medium text-blue-300">${escapeHtml(exp.company)} ${exp.location ? '• ' + escapeHtml(exp.location) : ''}</p>
+              ${exp.startDate ? `<p class="text-[11px] text-slate-500">${exp.startDate} — ${exp.endDate || 'Present'}</p>` : ''}
               ${exp.description ? `<p class="text-xs text-slate-300 pt-2 leading-relaxed whitespace-pre-line">${escapeHtml(exp.description)}</p>` : ''}
-            </div>
-          `;
+            </div>`;
         });
       }
 
-      // Render Education
       const eduList = document.getElementById('educationList');
       eduList.innerHTML = '';
       if (data.education.length === 0) {
-        eduList.innerHTML = '<p class="text-xs text-slate-500 italic">No education entries available for this profile.</p>';
+        eduList.innerHTML = '<p class="text-xs text-slate-500 italic">No education entries.</p>';
       } else {
         data.education.forEach(edu => {
           eduList.innerHTML += `
-            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1">
+            <div class="glass rounded-2xl p-5 space-y-1.5 animate-fade-up">
               <h4 class="font-bold text-sm text-white">${escapeHtml(edu.school)}</h4>
-              <p class="text-xs text-indigo-400">${escapeHtml(edu.degree || '')} ${edu.fieldOfStudy ? 'in ' + escapeHtml(edu.fieldOfStudy) : ''}</p>
-              ${edu.startDate ? `<p class="text-[11px] text-slate-500">${edu.startDate} - ${edu.endDate || 'Present'}</p>` : ''}
-            </div>
-          `;
+              <p class="text-xs text-indigo-300">${escapeHtml(edu.degree || '')} ${edu.fieldOfStudy ? 'in ' + escapeHtml(edu.fieldOfStudy) : ''}</p>
+              ${edu.startDate ? `<p class="text-[11px] text-slate-500">${edu.startDate} — ${edu.endDate || 'Present'}</p>` : ''}
+            </div>`;
         });
       }
 
-      // Render Skills & Languages
       renderSkills(data.skills);
 
       const langsList = document.getElementById('languagesList');
       langsList.innerHTML = '';
       if (data.certifications.length === 0 && data.languages.length === 0) {
-        langsList.innerHTML = '<p class="text-xs text-slate-500 italic col-span-2">No certifications or languages available.</p>';
+        langsList.innerHTML = '<p class="text-xs text-slate-500 italic col-span-2">No certifications or languages.</p>';
       } else {
         data.certifications.forEach(cert => {
           langsList.innerHTML += `
-            <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
-              <i class="fa-solid fa-certificate text-amber-400 text-base"></i>
-              <div>
-                <div class="text-xs font-semibold text-white">${escapeHtml(cert.name)}</div>
-                <div class="text-[11px] text-slate-400">${escapeHtml(cert.issuingOrganization || '')}</div>
-              </div>
-            </div>
-          `;
+            <div class="glass rounded-2xl p-4 flex items-center gap-3 animate-fade-up">
+              <div class="icon-shell w-10 h-10 rounded-xl text-amber-400 flex items-center justify-center"><i class="fa-solid fa-certificate"></i></div>
+              <div><div class="text-xs font-semibold text-white">${escapeHtml(cert.name)}</div><div class="text-[11px] text-slate-400">${escapeHtml(cert.issuingOrganization || '')}</div></div>
+            </div>`;
         });
         data.languages.forEach(lang => {
           langsList.innerHTML += `
-            <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
-              <i class="fa-solid fa-language text-blue-400 text-base"></i>
-              <div>
-                <div class="text-xs font-semibold text-white">${escapeHtml(lang.name)}</div>
-                <div class="text-[11px] text-slate-400">${escapeHtml(lang.proficiency || '')}</div>
-              </div>
-            </div>
-          `;
+            <div class="glass rounded-2xl p-4 flex items-center gap-3 animate-fade-up">
+              <div class="icon-shell w-10 h-10 rounded-xl text-blue-400 flex items-center justify-center"><i class="fa-solid fa-language"></i></div>
+              <div><div class="text-xs font-semibold text-white">${escapeHtml(lang.name)}</div><div class="text-[11px] text-slate-400">${escapeHtml(lang.proficiency || '')}</div></div>
+            </div>`;
         });
       }
 
-      // Render Extras (Projects, Publications, Honors, Volunteer, Courses)
       const extrasContainer = document.getElementById('extrasContainer');
       extrasContainer.innerHTML = '';
       let hasExtras = false;
 
       if (data.extras) {
-        if (data.extras.projects && data.extras.projects.length > 0) {
+        if (data.extras.projects?.length > 0) {
           hasExtras = true;
           extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Projects (${data.extras.projects.length})</h4>`;
           data.extras.projects.forEach(p => {
-            extrasContainer.innerHTML += `
-              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                <div class="font-bold text-xs text-white">${escapeHtml(p.name)}</div>
-                ${p.description ? `<p class="text-xs text-slate-300">${escapeHtml(p.description)}</p>` : ''}
-              </div>
-            `;
+            extrasContainer.innerHTML += `<div class="glass rounded-2xl p-4 space-y-1"><div class="font-bold text-xs text-white">${escapeHtml(p.name)}</div>${p.description ? `<p class="text-xs text-slate-300">${escapeHtml(p.description)}</p>` : ''}</div>`;
           });
         }
-        if (data.extras.publications && data.extras.publications.length > 0) {
+        if (data.extras.publications?.length > 0) {
           hasExtras = true;
           extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Publications (${data.extras.publications.length})</h4>`;
           data.extras.publications.forEach(p => {
-            extrasContainer.innerHTML += `
-              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                <div class="font-bold text-xs text-white">${escapeHtml(p.title)}</div>
-                <p class="text-xs text-slate-400">${escapeHtml(p.publisher || '')}</p>
-              </div>
-            `;
+            extrasContainer.innerHTML += `<div class="glass rounded-2xl p-4 space-y-1"><div class="font-bold text-xs text-white">${escapeHtml(p.title)}</div><p class="text-xs text-slate-400">${escapeHtml(p.publisher || '')}</p></div>`;
           });
         }
-        if (data.extras.honorsAndAwards && data.extras.honorsAndAwards.length > 0) {
+        if (data.extras.honorsAndAwards?.length > 0) {
           hasExtras = true;
           extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Honors & Awards (${data.extras.honorsAndAwards.length})</h4>`;
           data.extras.honorsAndAwards.forEach(h => {
-            extrasContainer.innerHTML += `
-              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                <div class="font-bold text-xs text-white">${escapeHtml(h.title)}</div>
-                <p class="text-xs text-slate-400">${escapeHtml(h.issuer || '')}</p>
-              </div>
-            `;
+            extrasContainer.innerHTML += `<div class="glass rounded-2xl p-4 space-y-1"><div class="font-bold text-xs text-white">${escapeHtml(h.title)}</div><p class="text-xs text-slate-400">${escapeHtml(h.issuer || '')}</p></div>`;
           });
         }
-        if (data.extras.volunteerExperience && data.extras.volunteerExperience.length > 0) {
+        if (data.extras.volunteerExperience?.length > 0) {
           hasExtras = true;
-          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Volunteer Experience (${data.extras.volunteerExperience.length})</h4>`;
+          extrasContainer.innerHTML += `<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">Volunteer (${data.extras.volunteerExperience.length})</h4>`;
           data.extras.volunteerExperience.forEach(v => {
-            extrasContainer.innerHTML += `
-              <div class="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                <div class="font-bold text-xs text-white">${escapeHtml(v.organization)}</div>
-                <p class="text-xs text-slate-400">${escapeHtml(v.role || '')}</p>
-              </div>
-            `;
+            extrasContainer.innerHTML += `<div class="glass rounded-2xl p-4 space-y-1"><div class="font-bold text-xs text-white">${escapeHtml(v.organization)}</div><p class="text-xs text-slate-400">${escapeHtml(v.role || '')}</p></div>`;
           });
         }
       }
 
       if (!hasExtras) {
-        extrasContainer.innerHTML = '<p class="text-xs text-slate-500 italic">No extended extras (projects, publications, honors, volunteer) available for this profile.</p>';
+        extrasContainer.innerHTML = '<p class="text-xs text-slate-500 italic">No extended extras for this profile.</p>';
       }
 
-      // Raw JSON preview
       document.getElementById('jsonPreview').innerText = JSON.stringify(data, null, 2);
-
       document.getElementById('outputCard').classList.remove('hidden');
+      switchTab('tabExp');
       document.getElementById('submitBtn').disabled = false;
-      document.getElementById('submitBtn').classList.remove('opacity-75');
+      document.getElementById('submitBtn').classList.remove('opacity-70');
     }
 
     function renderSkills(skillsArray) {
       const skillsList = document.getElementById('skillsList');
       skillsList.innerHTML = '';
       if (!skillsArray || skillsArray.length === 0) {
-        skillsList.innerHTML = '<p class="text-xs text-slate-500 italic">No skills listed for this profile.</p>';
+        skillsList.innerHTML = '<p class="text-xs text-slate-500 italic">No skills listed.</p>';
       } else {
         skillsArray.forEach(skill => {
-          skillsList.innerHTML += `<span class="bg-slate-800 text-slate-200 border border-slate-700/60 text-xs px-3 py-1 rounded-lg font-medium">${escapeHtml(skill)}</span>`;
+          skillsList.innerHTML += `<span class="skill-pill text-slate-200 text-xs px-3 py-1.5 rounded-full font-medium">${escapeHtml(skill)}</span>`;
         });
       }
     }
 
     function filterSkills() {
       if (!currentProfileData) return;
-      const query = document.getElementById('skillSearch').value.toLowerCase().trim();
-      const filtered = currentProfileData.skills.filter(s => s.toLowerCase().includes(query));
-      renderSkills(filtered);
+      const q = document.getElementById('skillSearch').value.toLowerCase().trim();
+      renderSkills(currentProfileData.skills.filter(s => s.toLowerCase().includes(q)));
     }
 
     function switchTab(tabId) {
       document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.tab-btn').forEach(el => {
-        el.classList.remove('border-blue-500', 'text-blue-400', 'font-semibold');
-        el.classList.add('border-transparent', 'text-slate-400');
+        el.classList.remove('active', 'text-blue-300');
+        el.classList.add('text-slate-400');
       });
-
       document.getElementById(tabId).classList.remove('hidden');
       const activeBtn = document.getElementById('btn' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
       if (activeBtn) {
-        activeBtn.classList.remove('border-transparent', 'text-slate-400');
-        activeBtn.classList.add('border-blue-500', 'text-blue-400', 'font-semibold');
+        activeBtn.classList.remove('text-slate-400');
+        activeBtn.classList.add('active', 'text-blue-300');
       }
     }
 
     function copyJson() {
       if (!currentProfileData) return;
       navigator.clipboard.writeText(JSON.stringify(currentProfileData, null, 2));
-      alert('JSON copied to clipboard!');
+      flash('JSON copied to clipboard!');
     }
 
     function downloadJson() {
@@ -679,12 +702,19 @@
       URL.revokeObjectURL(url);
     }
 
+    function flash(msg) {
+      const el = document.createElement('div');
+      el.innerText = msg;
+      el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-sm text-white glass-strong animate-fade-up';
+      document.body.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; setTimeout(() => el.remove(), 400); }, 1800);
+    }
+
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    // Initial check
     checkHealth();
   </script>
 </body>
