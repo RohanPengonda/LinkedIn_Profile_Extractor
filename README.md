@@ -47,20 +47,40 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configure auth
+### 2. Get your `li_at` and `JSESSIONID` cookies
 
-Copy `.env.example` to `.env` and set your LinkedIn cookie:
+This service authenticates by **cookie injection**. You must provide a `li_at`
+(and ideally `JSESSIONID`) taken from your **own logged-in LinkedIn browser
+session** — this is far more reliable than automated login, which LinkedIn blocks
+with a CAPTCHA / security checkpoint (see [Known Limitations](#known-limitations)).
 
-```env
-LINKEDIN_LI_AT=AQEDA...your_li_at_cookie_here...
-```
+To extract them:
+1. Log into **linkedin.com** in Chrome/Edge.
+2. Press `F12` (DevTools) → **Application** → **Cookies** → `https://www.linkedin.com`.
+3. Copy the `li_at` value, and the `JSESSIONID` value (the `"ajax:..."` string).
 
-> The recommended approach is **cookie injection**: supply a `li_at` cookie taken
-> from your own logged-in LinkedIn browser session. This is far more reliable than
-> automated username/password login, which LinkedIn blocks with a CAPTCHA /
-> security checkpoint (see [Known Limitations](#known-limitations)).
+### 3. Enter them in the Web UI (recommended for the demo)
 
-### 3. Run
+For the quickest setup, enter **both values in the Web UI's "LinkedIn Cookie" panel first**:
+
+1. Start the app, open `http://localhost:8000/`.
+2. Expand **LinkedIn Cookie (optional)** → paste your `li_at` (and `JSESSIONID`).
+3. Click **Save Cookie**, then enter a profile URL and click **Fetch Profile**.
+
+> Alternatively, put the same values in `.env` and restart:
+>
+> ```env
+> LINKEDIN_LI_AT=AQEDA...your_li_at_cookie_here...
+> LINKEDIN_JSESSIONID="ajax:1234567890123456789"
+> ```
+
+> **Note:** Supply **both** `li_at` and `JSESSIONID`. If you only provide the
+> `li_at`, the service fabricates a placeholder JSESSIONID, which can cause a 403
+> on some endpoints. On a **hosted** deployment there is no local browser to
+> auto-read from, so you must always provide these values manually (in the Web UI
+> or via env vars).
+
+### 4. Run
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -68,6 +88,12 @@ uvicorn app.main:app --reload --port 8000
 
 - Web UI: `http://localhost:8000/`
 - API docs: `http://localhost:8000/docs`
+
+### 5. Test
+
+```bash
+pytest
+```
 
 ### 4. Test
 
@@ -208,41 +234,6 @@ there are some important constraints:
   Playwright) to better emulate real user behavior. These approaches carry their
   own reliability, cost, and Terms of Service implications, and were considered
   out of scope for this project.
-
----
-
-## How to Host It (Deployment Plan)
-
-### Option A — Render (simplest, recommended)
-
-`render.yaml` is included, so deployment is almost automatic.
-
-1. **Push to GitHub** (ensure secrets stay out — see below).
-2. Go to [render.com](https://render.com) → **New +** → **Blueprint**.
-3. Connect your GitHub repo. Render auto-detects `render.yaml`.
-4. Set the environment variables in the Render dashboard:
-   - `LINKEDIN_LI_AT` — your `li_at` cookie (the critical one).
-   - `LINKEDIN_JSESSIONID` — optional; only if you have a valid current value.
-   - (Leave `LINKEDIN_EMAIL` / `LINKEDIN_PASSWORD` empty.)
-5. Render builds, starts `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and
-   gives you a **free HTTPS URL** like `https://linkedin-api-service.onrender.com`.
-
-### Option B — Any VPS / Docker host
-
-```bash
-pip install -r requirements.txt
-export PORT=8000
-export LINKEDIN_LI_AT="AQEDA..."
-uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
-
-Put it behind Nginx/Caddy (+ Let's Encrypt) to add HTTPS.
-
-### Keeping secrets out of the repo
-
-- `.env` and `.gitignore` keep `LINKEDIN_LI_AT` etc. **out of git** — never commit
-  them. `.env.example` contains only placeholders.
-- On Render, add real values as **dashboard environment variables**, not in code.
 
 ---
 
