@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from fastapi import HTTPException, status
 
@@ -13,6 +14,9 @@ class Settings(BaseSettings):
     linkedin_password: str | None = None
     rate_limit_max: int = 60
     rate_limit_window_seconds: int = 900
+    use_browser_cookies: bool = Field(
+        default=False, validation_alias="LINKEDIN_USE_BROWSER_COOKIES"
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

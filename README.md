@@ -21,18 +21,14 @@ Built strictly as a **pure reverse-engineered integration**, this service connec
 - **Performance & Efficiency**: Eliminates heavy CPU, memory overhead, and cold-start latency associated with launching headless Chrome binaries.
 
 ### **Authentication & Session Management**
-The service supports two authentication modes, selectable via configuration:
+The service supports multiple authentication sources, resolved in priority order:
 
-1. **Cookie-Injection Mode (Primary / Recommended)**:
-   - Reads `LINKEDIN_LI_AT` (and optional `LINKEDIN_JSESSIONID`) from environment variables.
-   - Formats `Cookie` header (`li_at=...; JSESSIONID="..."`) and derives the required `csrf-token` header by stripping surrounding quotes from `JSESSIONID`.
-   - Sends required Voyager API headers (`User-Agent`, `x-restli-protocol-version: 2.0.0`, `x-li-lang: en_US`, `Accept: application/vnd.linkedin.normalized+json+2.0`).
-   - *Why Recommended*: Avoids repeated login attempts that risk security challenges on the LinkedIn account.
+1. **User-Provided Cookie (via Web UI)** — Paste your `li_at` (and optional `JSESSIONID`) directly into the interactive Web UI at `GET /` (Cookie Settings panel) or via `POST /api/cookie`. Highest priority; no server restart or env change needed.
+2. **Browser Cookie Auto-Read (Windows)** — The service can read live `li_at` + `JSESSIONID` directly from your logged-in Chrome/Edge/Brave cookie store via `cookie_reader.py` (DPAPI/AES decryption). Enabled with `LINKEDIN_USE_BROWSER_COOKIES=true`, or automatically when no `li_at` is configured. *Note: reading an active browser's cookie DB can be blocked by Chrome/Edge file locks — it works reliably when the browser is closed, and falls back gracefully.*
+3. **Cookie-Injection via `.env`** — Reads `LINKEDIN_LI_AT` (and optional `LINKEDIN_JSESSIONID`) to build the `Cookie` header (`li_at=...; JSESSIONID="..."`) and derive the required `csrf-token`.
+4. **Login-Flow Fallback** — POSTs `LINKEDIN_EMAIL`/`LINKEDIN_PASSWORD` to LinkedIn's auth endpoint when no cookie is available. Surfaces structured errors on CAPTCHA/2FA/security checkpoints (`LINKEDIN_LOGIN_CHALLENGED`).
 
-2. **Login-Flow Fallback Mode**:
-   - If no `LINKEDIN_LI_AT` cookie is present, POSTs credentials (`LINKEDIN_EMAIL` and `LINKEDIN_PASSWORD`) to LinkedIn's authentication endpoint (`https://www.linkedin.com/uas/authenticate`).
-   - Surfaces explicit structured errors if challenged by **CAPTCHAs**, **2FA/OTP**, or **Security Checkpoints** (`LINKEDIN_LOGIN_CHALLENGED` with 401 status), explaining that manual `LINKEDIN_LI_AT` cookie injection is required. Does not attempt to solve CAPTCHAs.
-   - Caches obtained session cookies in memory during process lifetime and re-authenticates only when requests fail with 401/403 session expiration.
+**Session Rotation Handling**: LinkedIn rotates the `li_at` cookie on responses. The client automatically captures subequent `Set-Cookie` headers and self-refreshes the in-memory session, so consecutive profile requests keep working without manual cookie re-copying. On 401/403 it performs one automatic refresh-and-retry before reporting `LINKEDIN_SESSION_EXPIRED`.
 
 ### **Modular Code Architecture**
 The codebase follows Python industry best practices and decoupled modular architecture:

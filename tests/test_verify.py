@@ -1,3 +1,6 @@
+import asyncio
+
+import httpx
 import pytest
 from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
@@ -5,9 +8,108 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.services.linkedin.profile_resolver import ProfileResolver
 from app.services.linkedin.transformer import transform_linkedin_profile
+from app.services.linkedin.linkedin_client import LinkedInClient, shared_client
 from app.models.linkedin import LinkedInProfileData
 
 client = TestClient(app)
+
+
+class _FakeResponse:
+    def __init__(self, status_code=200, json_data=None, headers=None, text=""):
+        self.status_code = status_code
+        self._json = json_data
+        self.headers = headers or {}
+        self.text = text
+
+    def json(self):
+        return self._json
+
+
+async def _no_delay(*args, **kwargs):
+    pass
+
+
+def test_get_captures_rotated_li_at(monkeypatch):
+    """LinkedIn rotates li_at via Set-Cookie; the client must adopt it for the next request."""
+    client_ = LinkedInClient()
+    client_.set_explicit_session("OLD_LI_AT", "ajax:old")
+
+    async def fake_get(self_, url, **kwargs):
+        return _FakeResponse(
+            status_code=200,
+            json_data={"ok": True},
+            headers={"set-cookie": "li_at=NEW_LI_AT; Path=/; Secure; HttpOnly\nother=value; Path=/"},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(LinkedInClient, "_delay_with_jitter", _no_delay)
+    monkeypatch.setattr(asyncio, "sleep", _no_delay)
+
+    result = asyncio.run(client_.get("/identity/profiles/test/id"))
+    assert result == {"ok": True}
+    assert client_._current_session.li_at == "NEW_LI_AT"
+
+
+def test_get_401_raises_session_expired(monkeypatch):
+    """A 401 response must surface LINKEDIN_SESSION_EXPIRED (after one refresh retry)."""
+    client_ = LinkedInClient()
+    client_.set_explicit_session("OLD_LI_AT", "ajax:old")
+
+    calls = {"n": 0}
+
+    async def fake_get(self_, url, **kwargs):
+        calls["n"] += 1
+        return _FakeResponse(status_code=401, text="unauthorized")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(LinkedInClient, "_delay_with_jitter", _no_delay)
+    monkeypatch.setattr(asyncio, "sleep", _no_delay)
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(client_.get("/identity/profiles/test/id"))
+
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+    assert exc_info.value.detail["code"] == "LINKEDIN_SESSION_EXPIRED"
+    # One initial request + one refresh retry, then raise.
+    assert calls["n"] >= 2
+
+
+def test_get_404_raises_profile_not_found(monkeypatch):
+    """A 404 response must surface PROFILE_NOT_FOUND."""
+    client_ = LinkedInClient()
+    client_.set_explicit_session("OLD_LI_AT", "ajax:old")
+
+    async def fake_get(self_, url, **kwargs):
+        return _FakeResponse(status_code=404, text="not found")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(LinkedInClient, "_delay_with_jitter", _no_delay)
+    monkeypatch.setattr(asyncio, "sleep", _no_delay)
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(client_.get("/identity/profiles/test/id"))
+
+    assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
+    assert exc_info.value.detail["code"] == "PROFILE_NOT_FOUND"
+
+
+def test_get_429_raises_rate_limited(monkeypatch):
+    """Persistent 429 responses (after retries) must surface LINKEDIN_RATE_LIMITED."""
+    client_ = LinkedInClient()
+    client_.set_explicit_session("OLD_LI_AT", "ajax:old")
+
+    async def fake_get(self_, url, **kwargs):
+        return _FakeResponse(status_code=429, text="rate limited")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(LinkedInClient, "_delay_with_jitter", _no_delay)
+    monkeypatch.setattr(asyncio, "sleep", _no_delay)
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(client_.get("/identity/profiles/test/id"))
+
+    assert exc_info.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    assert exc_info.value.detail["code"] == "LINKEDIN_RATE_LIMITED"
 
 
 def test_ui_root_endpoint():
@@ -53,6 +155,37 @@ def test_post_profile_invalid_url_returns_400():
     json_data = response.json()
     assert json_data["success"] is False
     assert json_data["error"]["code"] == "MALFORMED_PROFILE_URL"
+
+
+def test_set_and_clear_cookie_endpoints():
+    """Verify user-provided li_at cookie can be stored and cleared via the API."""
+    # Set a cookie
+    res = client.post(
+        "/api/cookie",
+        json={"li_at": "AQED_TEST_LI_AT_VALUE", "jsessionid": "ajax:1234567890"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert data["data"]["liAtSet"] is True
+
+    # Confirm the shared client holds the explicit session.
+    assert shared_client.has_explicit_session is True
+    assert shared_client._explicit_session.li_at == "AQED_TEST_LI_AT_VALUE"
+
+    # Clear it
+    res = client.delete("/api/cookie")
+    assert res.status_code == 200
+    assert res.json()["success"] is True
+    assert shared_client.has_explicit_session is False
+
+
+def test_set_cookie_requires_li_at():
+    """Verify POST /api/cookie without li_at returns a validation error (400)."""
+    res = client.post("/api/cookie", json={})
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "VALIDATION_ERROR"
+
 
 
 def test_voyager_transformer_mapping():

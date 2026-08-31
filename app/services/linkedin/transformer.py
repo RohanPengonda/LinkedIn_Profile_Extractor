@@ -66,6 +66,21 @@ def _get_elements(obj: Any) -> list:
     return []
 
 
+def _included_by_type(included: list, type_suffixes: str | list[str]) -> list[dict]:
+    """Returns dict entries from the top-level `included` array whose `$type` ends with one
+    of the given suffixes (e.g. "Position", "Education", "Skill"). Handles the flat, legacy
+    Voyager format where profile sections are standalone objects in the same array."""
+    suffixes = [type_suffixes] if isinstance(type_suffixes, str) else type_suffixes
+    result: list[dict] = []
+    for item in included:
+        if not isinstance(item, dict):
+            continue
+        type_name = item.get("$type") or ""
+        if any(type_name.endswith(suffix) for suffix in suffixes):
+            result.append(item)
+    return result
+
+
 def _parse_date_range(obj: dict) -> tuple[str | None, str | None, bool]:
     """Returns (startDate, endDate, isCurrent) from a dateRange or timePeriod object."""
     # Dash uses dateRange with start/end keys
@@ -150,8 +165,12 @@ def transform_linkedin_profile(
         raw_positions = _get_elements(profile_obj.get("profileExperiences"))
     if not raw_positions:
         raw_positions = profile_obj.get("positions") or []
+    if not raw_positions:
+        raw_positions = _included_by_type(included, "Position")
 
     for pos in raw_positions:
+        if not isinstance(pos, dict):
+            continue
         company = (
             pos.get("companyName")
             or (pos.get("company") or {}).get("name")
@@ -188,7 +207,12 @@ def transform_linkedin_profile(
     seen_edu: set[str] = set()
 
     raw_edu = _get_elements(profile_obj.get("profileEducations")) or profile_obj.get("educations") or []
+    if not raw_edu:
+        raw_edu = _included_by_type(included, "Education")
+
     for edu in raw_edu:
+        if not isinstance(edu, dict):
+            continue
         school = edu.get("schoolName") or (edu.get("school") or {}).get("name") or "Unknown Institution"
         degree = edu.get("degreeName") or edu.get("degree") or ""
         key = f"{school.lower()}|{degree.lower()}"
@@ -208,7 +232,10 @@ def transform_linkedin_profile(
 
     # 4. Skills — profileSkills.elements
     skills: list[str] = []
-    for skill in _get_elements(profile_obj.get("profileSkills")) or profile_obj.get("skills") or []:
+    handled_skills = _get_elements(profile_obj.get("profileSkills")) or profile_obj.get("skills") or []
+    if not handled_skills:
+        handled_skills = _included_by_type(included, "Skill")
+    for skill in handled_skills:
         name = (
             skill if isinstance(skill, str)
             else (skill.get("name") or skill.get("nameV2") or (skill.get("skill") or {}).get("name"))
@@ -221,7 +248,12 @@ def transform_linkedin_profile(
     # 5. Certifications — profileCertifications.elements
     certifications: list[CertificationEntry] = []
     seen_cert: set[str] = set()
-    for cert in _get_elements(profile_obj.get("profileCertifications")) or profile_obj.get("certifications") or []:
+    raw_certs = _get_elements(profile_obj.get("profileCertifications")) or profile_obj.get("certifications") or []
+    if not raw_certs:
+        raw_certs = _included_by_type(included, "Certification")
+    for cert in raw_certs:
+        if not isinstance(cert, dict):
+            continue
         cert_name = cert.get("name")
         if cert_name and cert_name.lower() not in seen_cert:
             seen_cert.add(cert_name.lower())
@@ -238,7 +270,12 @@ def transform_linkedin_profile(
     # 6. Languages — profileLanguages.elements
     languages: list[LanguageEntry] = []
     seen_lang: set[str] = set()
-    for lang in _get_elements(profile_obj.get("profileLanguages")) or profile_obj.get("languages") or []:
+    raw_langs = _get_elements(profile_obj.get("profileLanguages")) or profile_obj.get("languages") or []
+    if not raw_langs:
+        raw_langs = _included_by_type(included, "Language")
+    for lang in raw_langs:
+        if not isinstance(lang, dict):
+            continue
         lang_name = lang.get("name")
         if lang_name and lang_name.lower() not in seen_lang:
             seen_lang.add(lang_name.lower())
@@ -248,7 +285,10 @@ def transform_linkedin_profile(
 
     # 7. Extras
     projects: list[ProjectEntry] = []
-    for proj in _get_elements(profile_obj.get("profileProjects")):
+    raw_projects = _get_elements(profile_obj.get("profileProjects")) or _included_by_type(included, "Project")
+    for proj in raw_projects:
+        if not isinstance(proj, dict):
+            continue
         proj_name = proj.get("title") or proj.get("name")
         if proj_name:
             start, end, _ = _parse_date_range(proj)
@@ -261,7 +301,10 @@ def transform_linkedin_profile(
             ))
 
     publications: list[PublicationEntry] = []
-    for pub in _get_elements(profile_obj.get("profilePublications")):
+    raw_pubs = _get_elements(profile_obj.get("profilePublications")) or _included_by_type(included, "Publication")
+    for pub in raw_pubs:
+        if not isinstance(pub, dict):
+            continue
         pub_title = pub.get("name") or pub.get("title")
         if pub_title:
             start, _, _ = _parse_date_range(pub)
@@ -273,7 +316,10 @@ def transform_linkedin_profile(
             ))
 
     honors: list[HonorEntry] = []
-    for honor in _get_elements(profile_obj.get("profileHonors")):
+    raw_honors = _get_elements(profile_obj.get("profileHonors")) or _included_by_type(included, ["Honor", "Award"])
+    for honor in raw_honors:
+        if not isinstance(honor, dict):
+            continue
         honor_title = honor.get("title") or honor.get("name")
         if honor_title:
             start, _, _ = _parse_date_range(honor)
@@ -285,7 +331,10 @@ def transform_linkedin_profile(
             ))
 
     volunteer: list[VolunteerEntry] = []
-    for vol in _get_elements(profile_obj.get("profileVolunteerExperiences")):
+    raw_vol = _get_elements(profile_obj.get("profileVolunteerExperiences")) or _included_by_type(included, "Volunteer")
+    for vol in raw_vol:
+        if not isinstance(vol, dict):
+            continue
         org = vol.get("companyName") or (vol.get("company") or {}).get("name") or "Unknown Organization"
         start, end, _ = _parse_date_range(vol)
         volunteer.append(VolunteerEntry(
@@ -298,7 +347,10 @@ def transform_linkedin_profile(
         ))
 
     courses: list[str] = []
-    for course in _get_elements(profile_obj.get("profileCourses")):
+    raw_courses = _get_elements(profile_obj.get("profileCourses")) or _included_by_type(included, "Course")
+    for course in raw_courses:
+        if not isinstance(course, dict):
+            continue
         course_name = course.get("name") or course.get("title")
         if course_name and course_name not in courses:
             courses.append(course_name)

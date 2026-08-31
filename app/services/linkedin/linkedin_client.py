@@ -24,6 +24,42 @@ class LinkedInClient:
         self.base_url = "https://www.linkedin.com/voyager/api"
         self._current_session: SessionData | None = None
         self._authenticating_lock = asyncio.Lock()
+        # Explicit cookies supplied at runtime (e.g. via the Web UI), highest priority.
+        self._explicit_session: SessionData | None = None
+
+    def set_explicit_session(self, li_at: str, jsessionid: str | None = None) -> SessionData:
+        """Stores user-provided li_at (and optional jsessionid) for use by subsequent requests.
+
+        These take priority over browser/.env cookies. Pass empty li_at to keep existing.
+        """
+        li_at = (li_at or "").strip()
+        jsessionid = (jsessionid or "").strip()
+        jsessionid_raw = jsessionid or f'"ajax:{int(time.time() * 1000)}"'
+        formatted_jsessionid = (
+            jsessionid_raw if jsessionid_raw.startswith('"') else f'"{jsessionid_raw}"'
+        )
+        session = SessionData(
+            li_at=li_at,
+            jsessionid=formatted_jsessionid,
+            csrf_token=self._clean_csrf_token(jsessionid_raw),
+            obtained_at=time.time(),
+        )
+        # Only adopt the explicit session if it actually provides a usable li_at.
+        if li_at:
+            self._explicit_session = session
+            self._current_session = session
+            logger.info("[LinkedInClient] User-provided LinkedIn cookie stored for the current session.")
+        return session
+
+    def clear_explicit_session(self) -> None:
+        """Clears any user-provided cookie override (falls back to browser/.env)."""
+        self._explicit_session = None
+        self._current_session = None
+        logger.info("[LinkedInClient] User-provided LinkedIn cookie cleared.")
+
+    @property
+    def has_explicit_session(self) -> bool:
+        return self._explicit_session is not None and bool(self._explicit_session.li_at)
 
     @staticmethod
     def _clean_csrf_token(jsessionid: str) -> str:
@@ -35,24 +71,99 @@ class LinkedInClient:
         delay = random.uniform(min_ms / 1000.0, max_ms / 1000.0)
         await asyncio.sleep(delay)
 
+    @staticmethod
+    def _parse_set_cookie_headers(headers) -> dict[str, str]:
+        """Parses Set-Cookie headers into a dict, extracting the raw cookie name=value pairs.
+
+        Handles the case where multiple Set-Cookie headers are joined by a newline
+        (httpx exposes them that way) and strips expiry/path flags.
+        """
+        raw_value = headers.get("set-cookie", "")
+        cookies: dict[str, str] = {}
+        for segment in raw_value.split("\n"):
+            segment = segment.strip()
+            if not segment:
+                continue
+            # The first ';' separates the name=value from the attributes
+            first_piece = segment.split(";", 1)[0].strip()
+            if "=" in first_piece:
+                name, value = first_piece.split("=", 1)
+                cookies[name.strip()] = value.strip()
+        return cookies
+
+    def _apply_rotated_cookies(self, set_cookie_cookies: dict[str, str]) -> bool:
+        """Updates the current in-memory session with freshly-rotated li_at / JSESSIONID.
+
+        LinkedIn rotates the li_at (and sometimes JSESSIONID) on many responses; failing
+        to persist the rotated value causes the very next request to 401. Returns True if
+        the stored session changed.
+        """
+        if self._current_session is None:
+            return False
+
+        changed = False
+        lsid = set_cookie_cookies.get("li_at")
+        jid = set_cookie_cookies.get("JSESSIONID")
+
+        if lsid and lsid != self._current_session.li_at:
+            self._current_session.li_at = lsid
+            changed = True
+
+        if jid:
+            formatted_jid = jid if jid.startswith('"') else f'"{jid}"'
+            if formatted_jid != self._current_session.jsessionid:
+                self._current_session.jsessionid = formatted_jid
+                self._current_session.csrf_token = self._clean_csrf_token(jid)
+                changed = True
+
+        if changed:
+            logger.info("[LinkedInClient] Session cookies rotated successfully; session self-refreshed.")
+        return changed
+
+    def _force_new_session(self) -> None:
+        """Invalidates the cached session so the next call re-reads credentials (esp. from browser)."""
+        self._current_session = None
+
     async def get_session(self) -> SessionData:
-        """Obtains active session credentials. Prefers cookie injection, falls back to login flow."""
+        """Obtains active session credentials.
+
+        Resolution order (highest to lowest priority):
+          1. User-provided cookie supplied at runtime (via Web UI).
+          2. Live cookies read from a logged-in browser (if readable) — but only when the
+             browser cookie source is enabled (LINKEDIN_USE_BROWSER_COOKIES) or when no
+             env cookie is configured.
+          3. LINKEDIN_LI_AT / LINKEDIN_JSESSIONID from .env.
+          4. Automated login fallback (LINKEDIN_EMAIL / LINKEDIN_PASSWORD).
+        """
         if self._current_session is not None:
             return self._current_session
 
         settings = get_settings()
 
-        # Mode 1: Cookie from .env
+        # Tier 1: runtime user-provided cookies (highest priority).
+        if self._explicit_session is not None and self._explicit_session.li_at:
+            self._current_session = self._explicit_session
+            logger.info("[LinkedInClient] Using user-provided LinkedIn cookie (set via Web UI).")
+            return self._current_session
+
+        # Tier 2 & 3: browser or .env cookie.
         li_at = settings.linkedin_li_at.strip() if settings.linkedin_li_at else None
+        env_jsessionid = settings.linkedin_jsessionid
+        browser_primary = settings.use_browser_cookies
         jsessionid_from_browser = None
 
-        # Mode 2: Auto-read from browser if not in .env
-        if not li_at:
+        if browser_primary:
+            li_at_from_browser, jsessionid_from_browser = read_linkedin_cookies_from_browser()
+            if li_at_from_browser:
+                li_at = li_at_from_browser
+                logger.info("Using LinkedIn cookies read directly from the browser (li_at + JSESSIONID).")
+
+        if not li_at and not browser_primary:
             li_at, jsessionid_from_browser = read_linkedin_cookies_from_browser()
 
         if li_at:
             jsessionid_raw = (
-                settings.linkedin_jsessionid
+                (env_jsessionid if not browser_primary else None)
                 or jsessionid_from_browser
                 or f'"ajax:{int(time.time() * 1000)}"'
             )
@@ -69,13 +180,13 @@ class LinkedInClient:
             logger.info("Configured active LinkedIn session using cookie-injection mode.")
             return self._current_session
 
-        # Mode 3: Login-Flow Fallback
+        # Tier 4: Login-Flow Fallback
         if settings.linkedin_email and settings.linkedin_password:
             return await self._perform_login_flow()
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "CONFIG_MISSING_CREDENTIALS", "message": "No LinkedIn credentials found. Set LINKEDIN_LI_AT in .env or log into LinkedIn in Chrome/Edge."},
+            detail={"code": "CONFIG_MISSING_CREDENTIALS", "message": "No LinkedIn credentials found. Set LINKEDIN_LI_AT in .env, log into LinkedIn in Chrome/Edge, or add cookies in the Web UI."},
         )
 
     async def _perform_login_flow(self) -> SessionData:
@@ -203,12 +314,19 @@ class LinkedInClient:
         attempts = 0
         max_attempts = 3
         last_exception = None
+        session_refreshed = False
 
         while attempts < max_attempts:
             attempts += 1
             try:
                 async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
                     response = await client.get(url, headers=headers, params=params)
+
+                # Capture any rotated session cookies BEFORE evaluating status, so the
+                # stored session stays fresh even when a request succeeds.
+                set_cookie_cookies = self._parse_set_cookie_headers(response.headers)
+                if set_cookie_cookies:
+                    self._apply_rotated_cookies(set_cookie_cookies)
 
                 if response.status_code == 200:
                     return response.json()
@@ -217,8 +335,24 @@ class LinkedInClient:
 
                 # Session Expiration (401 / 403 / 302 redirect to login)
                 if response.status_code in (302, 401, 403):
+                    # Try ONE self-refresh (re-read fresh cookies from browser / env) and retry
+                    # before surfacing the expiry error — rotates the session automatically.
+                    if not session_refreshed:
+                        logger.warning(
+                            f"LinkedIn returned HTTP {response.status_code}. "
+                            "Refreshing session (re-reading cookies) and retrying once..."
+                        )
+                        session_refreshed = True
+                        self._force_new_session()
+                        session = await self.get_session()
+                        # Rebuild headers with the refreshed session credentials.
+                        headers["csrf-token"] = session.csrf_token
+                        headers["Cookie"] = f"li_at={session.li_at}; JSESSIONID={session.jsessionid}"
+                        await asyncio.sleep(1.0)
+                        continue
+
                     logger.warning(f"LinkedIn returned HTTP {response.status_code}. Clearing cached session.")
-                    self._current_session = None
+                    self._force_new_session()
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
                         detail={
@@ -283,3 +417,8 @@ class LinkedInClient:
 
         if last_exception:
             raise last_exception
+
+
+# Shared singleton client used across controllers/routes so that cookies set via the
+# Web UI are visible to the same instance that performs profile resolution.
+shared_client = LinkedInClient()
