@@ -242,3 +242,4 @@ there are some important constraints:
 This project is for educational purposes only. LinkedIn's terms prohibit scraping;
 use of this service against live LinkedIn accounts may risk account suspension.
 The author is not responsible for misuse.
+
