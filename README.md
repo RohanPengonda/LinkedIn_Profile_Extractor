@@ -1,4 +1,4 @@
-# LinkedIn Profile API Service
+# LinkedIn Profile Data Extractor
 
 Live Link:- https://linkedin-api-service-hx64.onrender.com/
 
